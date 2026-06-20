@@ -1,0 +1,120 @@
+# ==============================================================================
+# FortifyPay CI/CD DevSecOps Security Pipeline
+# ==============================================================================
+# Triggers on all pushes and pull requests to main/master branches.
+# Runs code scanning, secret scanning, dependency audit, and policy checks.
+
+name: DevSecOps Security Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  python-sast:
+    name: Python SAST & Audit (Bandit & pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Security Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit pip-audit
+
+      - name: Run Bandit (Code Scanning)
+        # Scan all service directories, ignore test cases
+        run: bandit -r services/ -ll -ii -x **/tests/**
+
+      - name: Run pip-audit (Dependency CVE Scan)
+        # Scan our project dependency manifest for known security vulnerabilities
+        run: |
+          if [ -f services/requirements.txt ]; then
+            pip-audit -r services/requirements.txt
+          else
+            echo "requirements.txt not found, skipping."
+          fi
+
+  iac-scan:
+    name: Infrastructure as Code Scan (Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          framework: all
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+
+  container-security:
+    name: Container Vulnerability Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Local Mock Service Image
+        run: |
+          docker build -t fortifypay-auth:latest -f services/auth/Dockerfile services/ || true
+
+      - name: Run Trivy Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'fortifypay-auth:latest'
+          format: 'table'
+          exit-code: '1' # Fail the build if critical vulnerabilities are found
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+  policy-enforcement:
+    name: Policy Compliance Enforcement (OPA Gatekeeper)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install OPA CLI
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Run Open Policy Agent (OPA) Evaluation
+        # Enforces that Kubernetes configurations adhere to safety boundaries
+        run: |
+          if [ -d infrastructure/kubernetes ]; then
+            opa eval --data infrastructure/policies/ --input infrastructure/kubernetes/ "data.kubernetes.admission.deny"
+          else
+            echo "No policy assets to evaluate, skipping."
+          fi

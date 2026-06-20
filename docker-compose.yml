@@ -1,0 +1,140 @@
+version: '3.8'
+
+services:
+  # Primary Database
+  db:
+    image: postgres:15-alpine
+    container_name: fortifypay-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: fortifypay_admin
+      POSTGRES_PASSWORD: secure_postgres_db_password_change_me
+      POSTGRES_DB: fortifypay_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fortifypay_admin -d fortifypay_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Cache & Rate-limiter store
+  redis:
+    image: redis:7-alpine
+    container_name: fortifypay-redis
+    restart: always
+    command: redis-server --requirepass secure_redis_password_change_me
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "secure_redis_password_change_me", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Authentication Microservice
+  auth-service:
+    build:
+      context: ./services
+      dockerfile: auth/Dockerfile
+    container_name: fortifypay-auth
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      - POSTGRES_USER=fortifypay_admin
+      - POSTGRES_PASSWORD=secure_postgres_db_password_change_me
+      - POSTGRES_DB=fortifypay_db
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=secure_redis_password_change_me
+      - JWT_SECRET_KEY=super_secure_unpredictable_cryptographic_secret_key_32_bytes
+      - JWT_ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=15
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Wallet Microservice
+  wallet-service:
+    build:
+      context: ./services
+      dockerfile: wallet/Dockerfile
+    container_name: fortifypay-wallet
+    restart: always
+    ports:
+      - "8002:8002"
+    environment:
+      - POSTGRES_USER=fortifypay_admin
+      - POSTGRES_PASSWORD=secure_postgres_db_password_change_me
+      - POSTGRES_DB=fortifypay_db
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=secure_redis_password_change_me
+      - JWT_SECRET_KEY=super_secure_unpredictable_cryptographic_secret_key_32_bytes
+      - JWT_ALGORITHM=HS256
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Transaction Processing Microservice
+  transaction-service:
+    build:
+      context: ./services
+      dockerfile: transaction/Dockerfile
+    container_name: fortifypay-transaction
+    restart: always
+    ports:
+      - "8003:8003"
+    environment:
+      - POSTGRES_USER=fortifypay_admin
+      - POSTGRES_PASSWORD=secure_postgres_db_password_change_me
+      - POSTGRES_DB=fortifypay_db
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=secure_redis_password_change_me
+      - JWT_SECRET_KEY=super_secure_unpredictable_cryptographic_secret_key_32_bytes
+      - JWT_ALGORITHM=HS256
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # AI Intrusion Detection Service (IDS)
+  ids-service:
+    build:
+      context: ./services
+      dockerfile: ids/Dockerfile
+    container_name: fortifypay-ids
+    restart: always
+    ports:
+      - "8005:8005"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=secure_redis_password_change_me
+      - SLACK_WEBHOOK_URL=https://hooks.slack.com/services/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID/YOUR_TOKEN
+      - GITHUB_TOKEN=ghp_dummygithubtokenforincidentcreation
+      - GITHUB_REPO=SharveshRamchandani/FortifyPay
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

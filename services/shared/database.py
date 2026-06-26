@@ -4,7 +4,11 @@ Utilizes async SQLAlchemy with configurations designed for high-throughput Postg
 """
 
 import os
+import uuid
+from datetime import datetime, timezone
 from typing import AsyncGenerator
+from sqlalchemy import Column, String, DateTime
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import declarative_base
 
@@ -43,6 +47,26 @@ async_session_factory = async_sessionmaker(
 )
 
 Base = declarative_base()
+
+
+class AuditLog(Base):
+    """
+    SQLAlchemy model representing the 'audit_logs' table.
+    Immutable record tracking all ledger state changes for auditing.
+    """
+    __tablename__ = "audit_logs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    entity_type = Column(String(50), nullable=False)  # 'wallet', 'transaction'
+    entity_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    action = Column(String(50), nullable=False)  # 'created', 'updated', etc.
+    old_state = Column(String(1000), nullable=True)  # JSON representation of old states
+    new_state = Column(String(1000), nullable=True)  # JSON representation of new states
+    created_at = Column(
+        DateTime(timezone=True), 
+        nullable=False, 
+        default=lambda: datetime.now(timezone.utc)
+    )
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:

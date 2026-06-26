@@ -339,7 +339,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch(`${API_TRANSACTION}/deposit`, {
+      const response = await fetch(`${API_WALLET}/deposit`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -347,7 +347,7 @@ export default function App() {
           'X-Idempotency-Key': clientIdempotencyKey
         },
         body: JSON.stringify({
-          destination_wallet_id: selectedSourceWallet,
+          wallet_id: selectedSourceWallet,
           amount: amt,
           currency: depositCurrency,
           description: "Sandbox Deposit"

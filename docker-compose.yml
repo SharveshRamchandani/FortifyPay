@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: secure_postgres_db_password_change_me
       POSTGRES_DB: fortifypay_db
     ports:
-      - "5432:5432"
+      - "5445:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

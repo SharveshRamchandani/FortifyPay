@@ -177,7 +177,24 @@ async def transfer_funds(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Insufficient funds in source wallet."
             )
-            
+        # Call IDS Service to verify if transfer is anomalous
+        from services.shared.telemetry import get_client_ip, check_ids_anomaly
+        client_ip = get_client_ip(request)
+        correlation_id = request.state.correlation_id if hasattr(request.state, "correlation_id") else str(uuid.uuid4())
+        
+        is_anomaly = await check_ids_anomaly(
+            ip=client_ip,
+            correlation_id=correlation_id,
+            user_id=str(caller_id),
+            amount=float(payload.amount),
+            route_type=3
+        )
+        if is_anomaly:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="TRANSACTION BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+            )
+
         # Save pending transaction in database
         tx = Transaction(
             source_wallet_id=w1,

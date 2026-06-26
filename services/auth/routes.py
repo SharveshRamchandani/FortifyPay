@@ -6,7 +6,7 @@ Implements registration, JWT-based login/refresh, logout, and multi-factor authe
 import uuid
 import pyotp  # type: ignore
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -142,6 +142,7 @@ async def register(
     dependencies=[Depends(RateLimiter(limit=10, window=60))]
 )
 async def login(
+    request: Request,
     payload: UserLogin,
     db: AsyncSession = Depends(get_db_session)
 ) -> TokenResponse:
@@ -149,6 +150,11 @@ async def login(
     Authenticates a user via email and password, plus MFA code if enabled.
     Returns access and refresh tokens.
     """
+    # Identify client IP and correlation ID
+    from services.shared.telemetry import get_client_ip, check_ids_anomaly
+    client_ip = get_client_ip(request)
+    correlation_id = request.state.correlation_id if hasattr(request.state, "correlation_id") else str(uuid.uuid4())
+
     query = select(User).where(User.email == payload.email)
     result = await db.execute(query)
     user = result.scalars().first()
@@ -160,6 +166,17 @@ async def login(
     )
     
     if not user or not verify_password(user.password_hash, payload.password):  # type: ignore[arg-type]
+        is_anomaly = await check_ids_anomaly(
+            ip=client_ip,
+            correlation_id=correlation_id,
+            error_count=1,
+            route_type=1
+        )
+        if is_anomaly:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="ACCESS BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+            )
         raise invalid_credentials_exc
         
     # Enforce MFA validation if MFA is enabled
@@ -173,8 +190,31 @@ async def login(
         
         totp = pyotp.TOTP(user.mfa_secret)  # type: ignore[arg-type]
         if not totp.verify(payload.mfa_code):
+            is_anomaly = await check_ids_anomaly(
+                ip=client_ip,
+                correlation_id=correlation_id,
+                error_count=1,
+                route_type=1
+            )
+            if is_anomaly:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="ACCESS BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+                )
             raise invalid_credentials_exc
             
+    is_anomaly = await check_ids_anomaly(
+        ip=client_ip,
+        correlation_id=correlation_id,
+        user_id=str(user.id),
+        route_type=1
+    )
+    if is_anomaly:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="ACCESS BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+        )
+
     # Generate tokens (Access token: 15 min, Refresh token: 7 days stored in Redis)
     access_token = create_access_token({"sub": str(user.id), "role": user.role})
     

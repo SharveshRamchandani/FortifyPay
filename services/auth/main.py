@@ -74,6 +74,28 @@ async def correlation_id_and_structured_logging(request: Request, call_next):
     request.state.correlation_id = correlation_id
     
     start_time = time.time()
+
+    # Log user sequence in Redis
+    client_ip = request.headers.get("x-forwarded-for")
+    if client_ip:
+        client_ip = client_ip.split(",")[0].strip()
+    else:
+        client_ip = request.client.host if request.client else "unknown"
+
+    route_type = None
+    if request.url.path.startswith("/auth"):
+        route_type = 1
+    elif request.url.path.startswith(("/wallets", "/wallet")):
+        route_type = 2
+    elif request.url.path.startswith(("/transactions", "/transaction")):
+        route_type = 3
+
+    if route_type is not None:
+        try:
+            from services.shared.telemetry import log_route_sequence
+            await log_route_sequence(client_ip, route_type)
+        except Exception:
+            pass
     
     try:
         response: Response = await call_next(request)

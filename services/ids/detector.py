@@ -37,6 +37,7 @@ class AnomalyDetector:
         Bootstraps standard normal behavior patterns to train local anomaly detection bounds.
         Ensures model execution capability without requiring heavy external training datasets.
         """
+        global HAS_KERAS
         logger.info("Initializing baseline normal telemetry dataset...")
 
         # 1. Tabular Baseline Setup (Isolation Forest)
@@ -87,7 +88,6 @@ class AnomalyDetector:
                 logger.info(f"LSTM Autoencoder online. Threat Threshold: {self.lstm_threshold:.6f}")
             except Exception as e:
                 logger.error(f"Keras initialization failed: {e}. Defaulting to fallback mode.")
-                global HAS_KERAS
                 HAS_KERAS = False
 
         if not HAS_KERAS:

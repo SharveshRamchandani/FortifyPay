@@ -28,7 +28,7 @@ from services.wallet.models import (
 )
 from services.transaction.models import Transaction
 
-router = APIRouter(prefix="/wallet", tags=["Wallet"])
+router = APIRouter(prefix="/wallets", tags=["Wallet"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
@@ -148,6 +148,24 @@ async def create_wallet(
 
 
 @router.get(
+    "/me",
+    response_model=List[WalletResponse],
+    dependencies=[Depends(RateLimiter(limit=30, window=60))]
+)
+async def get_my_wallets(
+    claims: Dict[str, Any] = Depends(get_authenticated_claims),
+    db: AsyncSession = Depends(get_db_session)
+) -> List[Wallet]:
+    """
+    Retrieves all wallets belonging to the authenticated user.
+    """
+    user_id = uuid.UUID(claims.get("sub"))
+    query = select(Wallet).where(Wallet.user_id == user_id)
+    result = await db.execute(query)
+    return list(result.scalars().all())
+
+
+@router.get(
     "/balance",
     dependencies=[Depends(RateLimiter(limit=30, window=60))]
 )
@@ -225,13 +243,30 @@ async def deposit_funds(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Wallet is frozen. Deposits disabled."
             )
-            
         if wallet.currency != payload.currency.upper():
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Deposit currency ({payload.currency}) must match wallet currency ({wallet.currency})."
             )
-            
+
+        # Call IDS Service to verify if deposit is anomalous
+        from services.shared.telemetry import get_client_ip, check_ids_anomaly
+        client_ip = get_client_ip(request)
+        correlation_id = request.state.correlation_id if hasattr(request.state, "correlation_id") else str(uuid.uuid4())
+        
+        is_anomaly = await check_ids_anomaly(
+            ip=client_ip,
+            correlation_id=correlation_id,
+            user_id=str(caller_id),
+            amount=float(payload.amount),
+            route_type=2
+        )
+        if is_anomaly:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="TRANSACTION BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+            )
+
         old_balance = wallet.balance
         wallet.balance += payload.amount
         db.add(wallet)
@@ -331,6 +366,24 @@ async def withdraw_funds(
                 detail="Insufficient funds in wallet."
             )
             
+        # Call IDS Service to verify if withdrawal is anomalous
+        from services.shared.telemetry import get_client_ip, check_ids_anomaly
+        client_ip = get_client_ip(request)
+        correlation_id = request.state.correlation_id if hasattr(request.state, "correlation_id") else str(uuid.uuid4())
+        
+        is_anomaly = await check_ids_anomaly(
+            ip=client_ip,
+            correlation_id=correlation_id,
+            user_id=str(caller_id),
+            amount=float(payload.amount),
+            route_type=2
+        )
+        if is_anomaly:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="TRANSACTION BLOCKED BY AI IDS. IP ISOLATION TRIGGERED."
+            )
+
         old_balance = wallet.balance
         wallet.balance -= payload.amount
         db.add(wallet)

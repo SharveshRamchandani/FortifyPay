@@ -12,8 +12,11 @@ from alembic import context
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 # Import DB Base and Models
-from services.shared.database import Base, DATABASE_URL
+from services.shared.database import Base, AuditLog, DATABASE_URL
 from services.auth.models import User  # Registers User model into Base.metadata
+from services.wallet.models import Wallet  # Registers Wallet model into Base.metadata
+from services.transaction.models import Transaction  # Registers Transaction model into Base.metadata
+
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

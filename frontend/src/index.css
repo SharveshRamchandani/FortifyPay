@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@300;400;500;650&display=swap');
 
 :root {
   font-family: 'Plus Jakarta Sans', 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
@@ -10,7 +10,7 @@
 body {
   margin: 0;
   padding: 0;
-  background-color: #0b0c10;
+  background-color: #030408;
   color: #f3f4f6;
   min-height: 100vh;
   overflow-x: hidden;
@@ -19,40 +19,72 @@ body {
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f111a;
+  background: #06080e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1f2937;
+  background: #1c2135;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #374151;
+  background: #2e3758;
 }
 
-/* Glassmorphism utility classes */
+/* Base Glassmorphism utility classes */
 .glass {
-  background: rgba(17, 19, 31, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(8, 10, 20, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .glass-accent {
-  background: rgba(99, 102, 241, 0.05);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(99, 102, 241, 0.15);
+  background: rgba(99, 102, 241, 0.03);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(99, 102, 241, 0.12);
 }
 
-.glow {
-  box-shadow: 0 0 40px -5px rgba(99, 102, 241, 0.15);
+.glow-indigo {
+  box-shadow: 0 0 35px -5px rgba(99, 102, 241, 0.15);
+}
+
+.glow-rose {
+  box-shadow: 0 0 35px -5px rgba(244, 63, 94, 0.15);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 35px -5px rgba(16, 185, 129, 0.12);
+}
+
+/* Gradient Background grid */
+.bg-grid-mesh {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+}
+
+/* Card gradients */
+.card-usd {
+  background: linear-gradient(135deg, #1e1b4b 0%, #311042 50%, #030408 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1), 0 10px 20px rgba(0,0,0,0.4);
+}
+
+.card-eur {
+  background: linear-gradient(135deg, #063970 0%, #151a30 50%, #030408 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1), 0 10px 20px rgba(0,0,0,0.4);
+}
+
+.card-gbp {
+  background: linear-gradient(135deg, #3b0764 0%, #120024 50%, #030408 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1), 0 10px 20px rgba(0,0,0,0.4);
 }
 
 /* Shimmer Animation */
@@ -77,10 +109,46 @@ body {
   background-image: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.03) 20%,
-    rgba(255, 255, 255, 0.08) 60%,
+    rgba(255, 255, 255, 0.02) 20%,
+    rgba(255, 255, 255, 0.06) 60%,
     rgba(255, 255, 255, 0)
   );
-  animation: shimmer 2s infinite;
+  animation: shimmer 2.2s infinite;
   content: '';
+}
+
+/* Pulsing neon dots */
+@keyframes neon-pulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.neon-pulse-emerald {
+  animation: neon-pulse 2s infinite ease-in-out;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+}
+
+.neon-pulse-rose {
+  animation: neon-pulse 2s infinite ease-in-out;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.6);
+}
+
+/* Terminal typing effect cursor */
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.terminal-cursor::after {
+  content: '_';
+  animation: blink 1s infinite;
+}
+
+.terminal-font {
+  font-family: 'Fira Code', 'Courier New', Courier, monospace;
 }

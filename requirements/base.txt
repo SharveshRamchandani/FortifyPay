@@ -8,6 +8,7 @@ pydantic-settings>=2.2.1
 sqlalchemy>=2.0.28
 asyncpg>=0.29.0
 redis>=5.0.3
+celery>=5.3.6
 
 # Cryptography & Security
 python-jose[cryptography]>=3.3.0

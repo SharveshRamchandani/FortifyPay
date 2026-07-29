@@ -6,16 +6,13 @@ Contains cryptographic hashing wrappers utilizing Bcrypt (via Passlib) and JWT o
 import os
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional
+import bcrypt
 from jose import jwt, JWTError
-from passlib.context import CryptContext
 
 # Configuration retrieval for signing operations.
 JWT_SECRET = os.getenv("JWT_SECRET_KEY", "super_secure_unpredictable_cryptographic_secret_key_32_bytes")
 JWT_ALGO = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
-
-# Initialize Passlib CryptContext with bcrypt scheme.
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:
@@ -28,7 +25,11 @@ def hash_password(password: str) -> str:
     Returns:
         The Bcrypt hashed representation.
     """
-    return pwd_context.hash(password)
+    # Standard bcrypt has a 72-byte limit. We truncate to prevent ValueErrors.
+    password_bytes = password.encode('utf-8')[:72]
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode('utf-8')
 
 
 def verify_password(hashed_password: str, password: str) -> bool:
@@ -43,7 +44,9 @@ def verify_password(hashed_password: str, password: str) -> bool:
         True if the password matches the hash, False otherwise.
     """
     try:
-        return pwd_context.verify(password, hashed_password)
+        password_bytes = password.encode('utf-8')[:72]
+        hashed_bytes = hashed_password.encode('utf-8')
+        return bcrypt.checkpw(password_bytes, hashed_bytes)
     except Exception:
         return False
 

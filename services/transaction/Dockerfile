@@ -28,6 +28,7 @@ RUN groupadd -g 10001 appgroup && \
 COPY --from=builder /root/.local /app/.local
 COPY shared/ /app/services/shared/
 COPY transaction/ /app/services/transaction/
+COPY wallet/ /app/services/wallet/
 
 ENV PATH=/app/.local/bin:$PATH
 ENV PYTHONPATH=/app
